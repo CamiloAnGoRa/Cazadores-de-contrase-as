@@ -38,6 +38,42 @@ El minimo y el maximo se reciben como parametros para que la excepcion no depend
 
 Ejecutada en el momento en el que la contraseña no cumpla con los requisitos obligatorios (mayuscula, minuscula, numero, caracter especial, sin caracteres repetidos)
 
+### Clase Contraseña 
+
+Genera una contraseña aleatoria y valida que cumpla con los requisitos
+
+Cuenta con las siguientes constantes:
+mayusculas - string.ascii_uppercase
+minusculas - string.ascii_lowercase
+digitos - string.digits
+especiales - `¿¡?=)(/"'*+-%&$#!.`
+todos - mayusculas + minusculas + digitos + especiales
+longitud_minima - 8
+longitud_maxima - len(todos) (80)
+
+### Atributos de instancia
+
+longitud - int - Longitud valida de la contraseña
+_valor - str - Texto de la contraseña generada
+
+### Propiedades (solo lectura)
+
+valor - El texto de la contraseña
+longitud - La cantidad de carateres 
+
+### Metodos
+__init__(longitud) publico
+_generar() - privado
+_tiene_mayuscula() - privado
+_tiene_minuscula() - privado
+_tiene_digito() - privado
+_tiene_especial() - privado
+_sin_repetidos() - privado
+_requisitos_fallidos() - privado
+_es_valida() - publico
+validar() - publico
+__str__() - especial
+
 
 
 
