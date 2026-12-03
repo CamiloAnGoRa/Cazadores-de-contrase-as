@@ -3,6 +3,7 @@
 ##########################################################
 import random
 import string
+from abc import ABC, abstractmethod
 
 ##########################################################
 #################Excepciones##############################
@@ -132,6 +133,110 @@ class Contraseña:
     def __str__(self) -> str:
         return self._valor
 
+##########################################################
+##################Clase Cofre#############################
+##########################################################
+
+class Cofre(ABC):
+    """Contiene la información de todos los cofres con sus puntos y categoría."""
+
+    # Cada fila: (longitud máxima del tramo, pesos Común/Raro/Legendario)
+    _pesos_por_longitud: tuple[tuple[int, tuple[int, int, int]], ...] = (
+        (11, (70, 25, 5)),
+        (15, (40, 45, 15)),
+        (80, (20, 50, 30)),
+    )
+
+    def __init__(self, nombre: str, puntos: int) -> None:
+        self._nombre = nombre
+        self._puntos = puntos
+
+    ########################Solo lectura########################
+
+    @property
+    def nombre(self) -> str:
+        """Tipo de cofre."""
+        return self._nombre
+
+    @property
+    def puntos(self) -> int:
+        """Puntos ganados o perdidos."""
+        return self._puntos
+
+    @abstractmethod
+    def descripcion(self) -> str:
+        """Texto descriptivo por subclase."""
+
+    ####################Punto de decisión####################
+
+    @classmethod
+    def abrir(cls, contraseña: Contraseña) -> "Cofre":
+        """Cofre según la contraseña."""
+        if not contraseña.es_valida():
+            return CofreMaldito()
+        return cls._sortear_positivo(contraseña.longitud)
+
+    @classmethod
+    def _sortear_positivo(cls, longitud: int) -> "Cofre":
+        """Elige común, raro o legendario mediante probabilidad ponderada."""
+        pesos = cls._pesos_para(longitud)
+        tipos = (CofreComun, CofreRaro, CofreLegendario)
+        clase_elegida = random.choices(tipos, weights=pesos, k=1)[0]
+        return clase_elegida()
+
+    @classmethod
+    def _pesos_para(cls, longitud: int) -> tuple[int, int, int]:
+        """Encuentra el tramo de la longitud y devuelve sus pesos."""
+        for limite, pesos in cls._pesos_por_longitud:
+            if longitud <= limite:
+                return pesos
+        return cls._pesos_por_longitud[-1][1]  # Última tupla de pesos
+
+    def __str__(self) -> str:
+        signo = "+" if self._puntos > 0 else ""
+        return f"{self._nombre} ({signo}{self._puntos} puntos)"
+
+
+class CofreComun(Cofre):
+    """Cofre básico."""
+
+    def __init__(self) -> None:
+        super().__init__("Común", 10)
+
+    def descripcion(self) -> str:
+        return "Cofre de madera, pocas monedas"
+
+
+class CofreRaro(Cofre):
+    """Cofre intermedio."""
+
+    def __init__(self) -> None:
+        super().__init__("Raro", 25)
+
+    def descripcion(self) -> str:
+        return "Cofre de plata, brilla a lo lejos"
+
+
+class CofreLegendario(Cofre):
+    """Cofre con la mayor recompensa."""
+
+    def __init__(self) -> None:
+        super().__init__("Legendario", 50)
+
+    def descripcion(self) -> str:
+        return "Cofre de oro, con piedras preciosas"
+
+
+class CofreMaldito(Cofre):
+    """Cofre de penalización."""
+
+    def __init__(self) -> None:
+        super().__init__("Maldito", -20)
+
+    def descripcion(self) -> str:
+        return "Cofre maldito, pierdes puntos"
+
+    
 
 ##########################################################
 #################Pruebas##################################
@@ -173,6 +278,34 @@ def probar_contraseña() -> None:
         invalidas = sum(not Contraseña(n).es_valida() for _ in range(5000))
         print(f"Longitud {n}: {invalidas / 5000:.1%} inválidas")
 
+def probar_cofre() -> None:
+    from collections import Counter
+
+    # 1) La clase base no se puede instanciar
+    try:
+        Cofre("X", 1)
+    except TypeError as e:
+        print("Abstracta OK:", e)
+
+    # 2) Cada subclase con su nombre y puntos
+    for c in (CofreComun(), CofreRaro(), CofreLegendario(), CofreMaldito()):
+        print(c, "-", c.descripcion())
+
+    # 3) Contraseña inválida siempre da cofre maldito
+    p = Contraseña(8)
+    p._valor = "abcdefgh"  # forzada solo para la prueba
+    print(Cofre.abrir(p))
+
+    # 4) Distribución por longitud (solo contraseñas válidas)
+    for n in (8, 14, 30):
+        conteo = Counter()
+        total = 0
+        while total < 3000:
+            p = Contraseña(n)
+            if p.es_valida():
+                conteo[Cofre.abrir(p).nombre] += 1
+                total += 1
+        print(f"Longitud {n}:", {k: f"{v / 3000:.0%}" for k, v in conteo.items()})
 
 if __name__ == "__main__":
-    probar_contraseña()
+    probar_cofre()

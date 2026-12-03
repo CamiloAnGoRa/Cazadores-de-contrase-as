@@ -74,6 +74,51 @@ _es_valida() - publico
 validar() - publico
 __str__() - especial
 
+### Clase cofre y las subclases 
+Tiene la funcion de representar un cofre y decidir que cofre corresponde a una contraseña. No tiene conocimineto del puntaje acumulado, tampoco conoce al usuario
+
+### Jerarquia 
+
+Cofre (clase)
+- ConfreComun       10 puntos
+- CofreRaro         25 puntos
+- CofreLegendario   50 puntos
+- CofreMaldito     -20 puntos
+
+### Clase base Cofre(ABC)
+
+Atributo de clase 
+_pesos_por_longitd
+
+**Atributos de la instancia**
+
+_nombre
+_puntos
+
+**Porpiedades (solo lectura)**
+nombre
+puntos
+
+**Metodos**
+__init__
+descripcion()
+abrir(contraseña)
+_sortear_positivo(longitud)
+__str__()
+
+### Subclases
+CofreComun
+CofreRaro
+CofreLegendario
+CofreMaldito
+
+En este caso cada subclase solo define su constructor y su implementacion de descripcion()
+
+### Reglas de probabilidades
+Longitud    comun   raro    legendario
+8 a 11      70%       25%       5%
+12 a 15     40%       45%       15%
+16 a 80     20%       50%       30%
 
 
 
