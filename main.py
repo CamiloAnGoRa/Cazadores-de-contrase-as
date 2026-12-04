@@ -3,7 +3,10 @@
 ##########################################################
 import random
 import string
+import sys
+import tkinter as tk
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 
 ##########################################################
 #################Excepciones##############################
@@ -295,7 +298,13 @@ class JuegoCazador:
 
         minimo = Contraseña.longitud_minima
         maximo = Contraseña.longitud_maxima
-        texto = input(f"Longitud de la contraseña ({minimo}–{maximo}): ").strip()
+        texto = input(f"Longitud de la contraseña ({minimo}–{maximo}): ")
+        return self.convertir_longitud(texto)
+        
+    @staticmethod
+    def convertir_longitud(texto: str) -> int:
+        """Interpreta la longitud ingresada desde la consola o la ventana"""
+        texto = texto.strip()
         if "_" in texto:
             raise EntradaNoNumericaError(texto)
         try:
@@ -304,14 +313,14 @@ class JuegoCazador:
             raise EntradaNoNumericaError(texto) from None
 
     def _preguntar_continuar(self) -> bool:
-        """Pregunta si continua jugando. Repite hasta recibir s o n."""
+        """Pregunta si continua jugando. Repite hasta recibir s o n"""
         while True:
             respuesta = input("¿Quiere seguir jugando? (s/n): ").strip().lower()
             if respuesta in ("s", "si", "sí"):
                 return True
             if respuesta in ("n", "no"):
                 return False
-            print("Respuesta no valida. Escribe 's' para si o 'n' para no.")
+            print("Respuesta no valida. Escribe 's' para si o 'n' para no")
 
     ###################Logica#############################
     def _jugar_ronda(self, opcion: str) -> None:
@@ -326,6 +335,11 @@ class JuegoCazador:
             contraseña = Contraseña.generar(longitud)
             origen = "generada"
 
+        cofre, requisitos_fallidos = self.resolver_ronda(contraseña)
+        self._mostrar_resultados(contraseña, cofre, origen, requisitos_fallidos)
+
+    def resolver_ronda(self, contraseña: Contraseña) -> tuple[Cofre, list[str]]:
+        """Resuelve una ronda y actualiza el puntaje para ambas interfaces."""
         requisitos_fallidos = []
         try:
             cofre = Cofre.abrir(contraseña)
@@ -335,7 +349,7 @@ class JuegoCazador:
 
         self._puntaje += cofre.puntos
         self._rondas_jugadas += 1
-        self._mostrar_resultados(contraseña, cofre, origen, requisitos_fallidos)
+        return cofre, requisitos_fallidos
 
     #######################Presentacion###################
     def _mostrar_resultados(
@@ -352,7 +366,7 @@ class JuegoCazador:
             detalle = ", ".join(requisitos_fallidos)
             print(f"Contraseña invalida. Requisitos pendientes: {detalle}.")
         else:
-            print("Contraseña valida.")
+            print("Contraseña valida")
 
         print(f"Cofre obtenido: {cofre}")
         print(f" {cofre.descripcion()}")
@@ -392,10 +406,262 @@ class JuegoCazador:
                     continue
                 seguir = self._preguntar_continuar()
         except (EOFError, KeyboardInterrupt):
-            print("\nPartida interrumpida.")
+            print("\nPartida interrumpida")
 
         self._mostrar_resumen()
 
+##########################################################
+################Clase InterfazCazador#####################
+##########################################################
 
+class InterfazCazador:
+    """Presenta el juego en una ventana y delega cada ronda a JuegoCazador"""
+
+    FONDO = "#13151C"
+    PANEL = "#1D202A"
+    CAMPO = "#141720"
+    BORDE = "#373D4E"
+    TEXTO = "#F8F4EB"
+    SECUNDARIO = "#BCC4D2"
+    ORO = "#F2C66D"
+    VERDE = "#98E1A9"
+    ERROR = "#FFAEA8"
+
+    _colores_cofre = {
+        "Comun": "#E2B186",
+        "Raro": "#99CFFD",
+        "Legendario": ORO,
+        "Maldito": ERROR,
+    }
+
+    def __init__(self, ventana: tk.Tk) -> None:
+        self.ventana = ventana
+        self.juego = JuegoCazador()
+        self.contraseña = tk.StringVar(ventana)
+        self.longitud = tk.StringVar(ventana, value="12")
+        self.puntaje = tk.StringVar(ventana, value="0")
+        self.rondas = tk.StringVar(ventana, value="0")
+
+        ventana.title("Cazador de contraseñas")
+        ventana.configure(bg=self.FONDO)
+        ventana.geometry("1020x680")
+        ventana.minsize(900, 650)
+        ventana.protocol("WM_DELETE_WINDOW", self._salir)
+        self._crear_vista()
+        self.entrada_contraseña.focus_set()
+
+    #######################Presentacion###################
+
+    def _crear_vista(self) -> None:
+        base = tk.Frame(self.ventana, bg=self.FONDO)
+        base.pack(fill="both", expand=True, padx=28, pady=20)
+
+        cabecera = tk.Frame(base, bg=self.FONDO)
+        cabecera.pack(fill="x", pady=(0, 18))
+        titulo = tk.Frame(cabecera, bg=self.FONDO)
+        titulo.pack(side="left", fill="x", expand=True)
+        tk.Label(
+            titulo, text="Cazador de contraseñas", font=("Georgia", 26, "bold"),
+            bg=self.FONDO, fg=self.TEXTO, anchor="w",
+        ).pack(fill="x")
+        tk.Label(
+            titulo, text="Escribe o genera una contraseña de juego para abrir un cofre",
+            font=("Segoe UI", 11), bg=self.FONDO, fg=self.SECUNDARIO, anchor="w",
+        ).pack(fill="x", pady=(4, 0))
+
+        for nombre, valor in (("Puntaje", self.puntaje), ("Rondas", self.rondas)):
+            contador = tk.Frame(cabecera, bg=self.PANEL, padx=16, pady=5)
+            contador.pack(side="left", padx=(0, 8))
+            tk.Label(
+                contador, textvariable=valor, anchor="w", font=("Segoe UI", 16, "bold"),
+                bg=self.PANEL, fg=self.ORO,
+            ).pack(fill="x")
+            tk.Label(
+                contador, text=nombre, anchor="w", font=("Segoe UI", 10),
+                bg=self.PANEL, fg=self.SECUNDARIO,
+            ).pack(fill="x")
+        self._boton(cabecera, "Salir", self._salir).pack(side="right", padx=(4, 0))
+
+        contenido = tk.Frame(base, bg=self.FONDO)
+        contenido.pack(fill="both", expand=True)
+        contenido.columnconfigure(0, weight=6, uniform="paneles")
+        contenido.columnconfigure(1, weight=4, uniform="paneles")
+        contenido.rowconfigure(0, weight=1)
+
+        formulario = tk.Frame(contenido, bg=self.PANEL, padx=22, pady=16)
+        formulario.grid(row=0, column=0, sticky="nsew", padx=(0, 14))
+        self._crear_formulario(formulario)
+
+        resultados = tk.Frame(contenido, bg=self.PANEL, padx=22, pady=19)
+        resultados.grid(row=0, column=1, sticky="nsew")
+        self._crear_resultados(resultados)
+
+    def _etiqueta(self, contenedor: tk.Frame, texto: str, titulo: bool = False) -> tk.Label:
+        return tk.Label(
+            contenedor, text=texto, anchor="w", justify="left", bg=self.PANEL,
+            fg=self.TEXTO if titulo else self.SECUNDARIO,
+            font=("Segoe UI", 13, "bold") if titulo else ("Segoe UI", 10),
+        )
+
+    def _boton(
+        self, contenedor: tk.Frame, texto: str, accion: Callable[[], None], principal: bool = False
+    ) -> tk.Button:
+        fondo = self.ORO if principal else self.BORDE
+        texto_color = self.FONDO if principal else self.TEXTO
+        return tk.Button(
+            contenedor, text=texto, command=accion, cursor="hand2", takefocus=True,
+            bg=fondo, fg=texto_color, activebackground="#FFE0A0" if principal else "#4A5266",
+            activeforeground=texto_color, font=("Segoe UI", 10, "bold"), padx=13, pady=7,
+            relief="flat", bd=0, highlightthickness=1, highlightbackground=fondo,
+            highlightcolor=self.ORO if not principal else self.TEXTO,
+        )
+
+    def _entrada(self, contenedor: tk.Frame, valor: tk.StringVar, ancho: int) -> tk.Entry:
+        return tk.Entry(
+            contenedor, textvariable=valor, width=ancho, font=("Consolas", 12),
+            bg=self.CAMPO, fg=self.TEXTO, insertbackground=self.TEXTO,
+            selectbackground=self.ORO, selectforeground=self.FONDO, exportselection=False,
+            relief="flat", bd=8, highlightthickness=1, highlightbackground=self.BORDE,
+            highlightcolor=self.ORO,
+        )
+
+    def _crear_formulario(self, formulario: tk.Frame) -> None:
+        self._etiqueta(formulario, "Tu contraseña", titulo=True).pack(fill="x", pady=(0, 10))
+        intento = tk.Frame(formulario, bg=self.PANEL)
+        intento.pack(fill="x")
+        self.entrada_contraseña = self._entrada(intento, self.contraseña, 10)
+        self.entrada_contraseña.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        self.entrada_contraseña.bind("<Return>", self._intentar)
+        self._boton(intento, "Abrir cofre", self._intentar, principal=True).pack(side="right")
+
+        self._etiqueta(formulario, "Generador", titulo=True).pack(fill="x", pady=(14, 6))
+        generador = tk.Frame(formulario, bg=self.PANEL)
+        generador.pack(fill="x")
+        minimo = Contraseña.longitud_minima
+        maximo = Contraseña.longitud_maxima
+        self._etiqueta(generador, f"Longitud ({minimo}–{maximo})").pack(side="left", padx=(0, 10))
+        self.entrada_longitud = self._entrada(generador, self.longitud, 4)
+        self.entrada_longitud.pack(side="left", padx=(0, 8))
+        self.entrada_longitud.bind("<Return>", self._generar)
+        self._boton(generador, "Generar y abrir", self._generar).pack(side="left")
+
+        tk.Frame(formulario, bg=self.BORDE, height=1).pack(fill="x", pady=12)
+        self._etiqueta(formulario, "Reglas", titulo=True).pack(fill="x", pady=(0, 4))
+        reglas = (
+            f"{minimo}–{maximo} caracteres, sin repetir\n"
+            "Incluye una mayuscula (A-Z), una minuscula (a-z),\n"
+            "un digito (0-9) y un simbolo permitido."
+        )
+        self._etiqueta(formulario, reglas).pack(fill="x")
+        tk.Label(
+            formulario, text=Contraseña.especiales, anchor="w", font=("Consolas", 11),
+            bg=self.PANEL, fg=self.ORO,
+        ).pack(fill="x", pady=(4, 0))
+
+        tk.Frame(formulario, bg=self.BORDE, height=1).pack(fill="x", pady=11)
+        self.mensaje = self._etiqueta(formulario, "")
+        self.mensaje.configure(wraplength=400, anchor="nw")
+        self.mensaje.pack(fill="both", expand=True)
+
+    def _crear_resultados(self, resultados: tk.Frame) -> None:
+        self._etiqueta(resultados, "Último cofre", titulo=True).pack(fill="x")
+        self.lienzo = tk.Canvas(resultados, bg=self.PANEL, width=252, height=150, bd=0, highlightthickness=0)
+        self.lienzo.pack(pady=(10, 5))
+        self._dibujar_cofre()
+
+        self.nombre_cofre = tk.Label(
+            resultados, text="Cofre cerrado", bg=self.PANEL, fg=self.TEXTO,
+            font=("Georgia", 20, "bold"),
+        )
+        self.nombre_cofre.pack()
+        self.puntos_cofre = tk.Label(
+            resultados, bg=self.PANEL, font=("Segoe UI", 12, "bold"),
+        )
+        self.puntos_cofre.pack()
+        self.detalle_cofre = self._etiqueta(resultados, "Aqui veras el resultado de la ronda")
+        self.detalle_cofre.configure(anchor="center", justify="center", wraplength=260)
+        self.detalle_cofre.pack(fill="x", pady=(5, 14))
+
+        premios = tk.Frame(resultados, bg=self.PANEL)
+        premios.pack(side="bottom", fill="x")
+        tk.Frame(premios, bg=self.BORDE, height=1).pack(fill="x", pady=(0, 12))
+        self._etiqueta(premios, "Puntos por cofre", titulo=True).pack(fill="x", pady=(0, 5))
+        for tipo in (CofreComun, CofreRaro, CofreLegendario, CofreMaldito):
+            cofre = tipo()
+            fila = tk.Frame(premios, bg=self.PANEL)
+            fila.pack(fill="x")
+            self._etiqueta(fila, cofre.nombre).pack(side="left")
+            self._etiqueta(fila, f"{cofre.puntos:+d}").pack(side="right")
+
+    def _dibujar_cofre(self, nombre: str = "") -> None:
+        """Dibuja el cofre cerrado al inicio y abierto con el color del premio"""
+        lienzo = self.lienzo
+        color = self._colores_cofre.get(nombre, self.ORO)
+        lienzo.delete("all")
+        lienzo.create_oval(31, 116, 226, 146, fill=self.CAMPO, outline="")
+
+        if nombre:
+            lienzo.create_polygon(42, 58, 59, 24, 185, 24, 203, 58, fill="#2B3040", outline=color, width=2)
+            lienzo.create_line(53, 53, 64, 31, 180, 31, 192, 53, fill=color, width=2)
+            lienzo.create_polygon(43, 84, 68, 62, 207, 62, 181, 84, fill="#11141B", outline=color, width=2)
+            for x, y in ((77, 53), (138, 47), (160, 69), (113, 70)):
+                lienzo.create_polygon(x, y - 5, x + 4, y, x, y + 5, x - 4, y, fill=color)
+        else:
+            lienzo.create_polygon(43, 84, 52, 61, 69, 46, 191, 46, 207, 62, 181, 84, fill="#3F3440", outline=color, width=2)
+            lienzo.create_line(49, 71, 188, 71, 203, 60, fill=color, width=2)
+
+        lienzo.create_polygon(181, 84, 207, 62, 207, 106, 181, 131, fill="#2B3040", outline=color, width=2)
+        lienzo.create_rectangle(43, 84, 181, 131, fill="#3F3440", outline=color, width=2)
+        lienzo.create_line(49, 119, 175, 119, fill=color, width=2)
+        lienzo.create_rectangle(103, 80, 121, 109, fill=color, outline=color)
+        lienzo.create_oval(109, 92, 115, 98, fill=self.CAMPO, outline="")
+
+    ###################Logica#############################
+
+    def _intentar(self, evento=None) -> None:
+        """Usa el texto tal como lo escribio el jugador"""
+        self._resolver(Contraseña(self.contraseña.get()))
+        self.entrada_contraseña.focus_set()
+        self.entrada_contraseña.selection_range(0, tk.END)
+
+    def _generar(self, evento=None) -> None:
+        try:
+            longitud = self.juego.convertir_longitud(self.longitud.get())
+            contraseña = Contraseña.generar(longitud)
+        except (EntradaNoNumericaError, LongitudInvalidaError) as error:
+            self.mensaje.configure(text=str(error), fg=self.ERROR)
+            self.entrada_longitud.focus_set()
+            self.entrada_longitud.selection_range(0, tk.END)
+            return
+
+        self.contraseña.set(contraseña.valor)
+        self.entrada_contraseña.selection_clear()
+        self.entrada_contraseña.icursor(0)
+        self.entrada_contraseña.xview_moveto(0)
+        self._resolver(contraseña)
+
+    def _resolver(self, contraseña: Contraseña) -> None:
+        cofre, requisitos_fallidos = self.juego.resolver_ronda(contraseña)
+        self.puntaje.set(str(self.juego.puntaje))
+        self.rondas.set(str(self.juego.rondas_jugadas))
+        color = self._colores_cofre[cofre.nombre]
+        self.nombre_cofre.configure(text=cofre.nombre, fg=color)
+        self.puntos_cofre.configure(text=f"{cofre.puntos:+d} puntos", fg=color)
+        self.detalle_cofre.configure(text=cofre.descripcion())
+        self._dibujar_cofre(cofre.nombre)
+
+        if requisitos_fallidos:
+            detalle = "\n".join(f"• {requisito.capitalize()}" for requisito in requisitos_fallidos)
+            self.mensaje.configure(text=f"Contraseña invalida\n{detalle}", fg=self.ERROR)
+        else:
+            self.mensaje.configure(text="Contraseña valida", fg=self.VERDE)
+
+    def _salir(self) -> None:
+        self.ventana.destroy()
 if __name__ == "__main__":
-    JuegoCazador().jugar()
+    if "--consola" in sys.argv[1:]:
+        JuegoCazador().jugar()
+    else:
+        ventana = tk.Tk()
+        juego = InterfazCazador(ventana)
+        ventana.mainloop()
