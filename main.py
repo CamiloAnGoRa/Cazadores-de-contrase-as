@@ -19,7 +19,7 @@ class EntradaNoNumericaError(JuegoCazadorError):
     def __init__(self, valor_ingresado: str) -> None:
         self.valor_ingresado = valor_ingresado
         super().__init__(
-            f"Escribe un número entero. Ingresaste {valor_ingresado!r}."
+            f"Escribe un número entero. Ingresaste {valor_ingresado!r}"
         )
 
 
@@ -31,7 +31,7 @@ class LongitudInvalidaError(JuegoCazadorError):
         self.minimo = minimo
         self.maximo = maximo
         super().__init__(
-            f"La longitud {longitud} debe estar entre {minimo} y {maximo}."
+            f"La longitud {longitud} debe estar entre {minimo} y {maximo}"
         )
 
 
@@ -43,7 +43,7 @@ class ContraseñaInvalidaError(JuegoCazadorError):
         self.requisitos_fallidos = requisitos_fallidos
         detalle = ", ".join(requisitos_fallidos)
         super().__init__(
-            f"La contraseña {contraseña!r} no cumple con los siguientes requisitos: {detalle}."
+            f"La contraseña {contraseña!r} no cumple con los siguientes requisitos: {detalle}"
         )
 
 
@@ -52,7 +52,7 @@ class ContraseñaInvalidaError(JuegoCazadorError):
 ##########################################################
 
 class Contraseña:
-    """Genera una contraseña aleatoria y valida el cumplimiento de requisitos."""
+    """Genera una contraseña aleatoria y valida los requisitos"""
 
     mayusculas: str = string.ascii_uppercase
     minusculas: str = string.ascii_lowercase
@@ -64,7 +64,7 @@ class Contraseña:
     longitud_maxima: int = len(todos)
 
     def __init__(self, valor: str) -> None:
-        """Guarda el texto escrito por el jugador o producido por el generador."""
+        """Guarda el texto escrito por el jugador o generado aleatoriamente"""
         self._longitud = len(valor)
         self._valor = valor
 
@@ -72,12 +72,12 @@ class Contraseña:
 
     @property
     def valor(self) -> str:
-        """Texto de la contraseña."""
+        """Texto de la contraseña"""
         return self._valor
 
     @property
     def longitud(self) -> int:
-        """Longitud de la contraseña."""
+        """Longitud de la contraseña"""
         return self._longitud
 
     ##########################Generar###########################
@@ -89,7 +89,7 @@ class Contraseña:
 
     @classmethod
     def generar(cls, longitud: int) -> "Contraseña":
-        """Genera una contraseña válida con la longitud solicitada."""
+        """Genera una contraseña valida con la longitud solicitada"""
         if not cls.longitud_minima <= longitud <= cls.longitud_maxima:
             raise LongitudInvalidaError(
                 longitud, cls.longitud_minima, cls.longitud_maxima
@@ -126,16 +126,16 @@ class Contraseña:
         return len(set(self._valor)) == len(self._valor)
 
     def _requisitos_fallidos(self) -> list[str]:
-        """Retorna los nombres de los requisitos que no se cumplen."""
+        """Retorna los nombres de los requisitos que no se cumplen"""
         requisitos = {
             f"tener entre {self.longitud_minima} y {self.longitud_maxima} caracteres": (
                 self._longitud_valida
             ),
-            "usar solo letras de A a Z, dígitos y símbolos permitidos": self._caracteres_permitidos,
-            "incluir una mayúscula": self._tiene_mayuscula,
-            "incluir una minúscula": self._tiene_minuscula,
-            "incluir un número": self._tiene_digito,
-            "incluir un carácter especial permitido": self._tiene_especial,
+            "usar solo letras de A a Z, digitos y simbolos permitidos": self._caracteres_permitidos,
+            "incluir una mayuscula": self._tiene_mayuscula,
+            "incluir una minuscula": self._tiene_minuscula,
+            "incluir un numero": self._tiene_digito,
+            "incluir un caracter especial permitido": self._tiene_especial,
             "evitar caracteres repetidos": self._sin_repetidos,
         }
         return [nombre for nombre, cumple in requisitos.items() if not cumple()]
@@ -143,11 +143,11 @@ class Contraseña:
     #######################Validar####################
 
     def es_valida(self) -> bool:
-        """Indica si la contraseña cumple todos los requisitos."""
+        """Indica si la contraseña cumple todos los requisitos"""
         return not self._requisitos_fallidos()
 
     def validar(self) -> None:
-        """Lanza ContraseñaInvalidaError si algún requisito falla."""
+        """Lanza ContraseñaInvalidaError si algún requisito falla"""
         fallidos = self._requisitos_fallidos()
         if fallidos:
             raise ContraseñaInvalidaError(self._valor, fallidos)
@@ -160,7 +160,7 @@ class Contraseña:
 ##########################################################
 
 class Cofre(ABC):
-    """Contiene la información de todos los cofres con sus puntos y categoría."""
+    """Contiene la informacion de todos los cofres con sus puntos y categoria"""
 
     # Cada fila: (longitud máxima del tramo, pesos Común/Raro/Legendario)
     _pesos_por_longitud: tuple[tuple[int, tuple[int, int, int]], ...] = (
@@ -177,29 +177,29 @@ class Cofre(ABC):
 
     @property
     def nombre(self) -> str:
-        """Tipo de cofre."""
+        """Tipo de cofre"""
         return self._nombre
 
     @property
     def puntos(self) -> int:
-        """Puntos ganados o perdidos."""
+        """Puntos ganados o perdidos"""
         return self._puntos
 
     @abstractmethod
     def descripcion(self) -> str:
-        """Texto descriptivo por subclase."""
+        """Texto descriptivo por subclase"""
 
     ####################Punto de decisión####################
 
     @classmethod
     def abrir(cls, contraseña: Contraseña) -> "Cofre":
-        """Valida la contraseña antes de sortear un cofre positivo."""
+        """Valida la contraseña antes de sortear un cofre positivo"""
         contraseña.validar()
         return cls._sortear_positivo(contraseña.longitud)
 
     @classmethod
     def _sortear_positivo(cls, longitud: int) -> "Cofre":
-        """Elige común, raro o legendario mediante probabilidad ponderada."""
+        """Elige comun, raro o legendario mediante probabilidad ponderada"""
         pesos = cls._pesos_para(longitud)
         tipos = (CofreComun, CofreRaro, CofreLegendario)
         clase_elegida = random.choices(tipos, weights=pesos, k=1)[0]
@@ -207,11 +207,11 @@ class Cofre(ABC):
 
     @classmethod
     def _pesos_para(cls, longitud: int) -> tuple[int, int, int]:
-        """Encuentra el tramo de la longitud y devuelve sus pesos."""
+        """Encuentra el tramo de la longitud y devuelve sus pesos"""
         for limite, pesos in cls._pesos_por_longitud:
             if longitud <= limite:
                 return pesos
-        return cls._pesos_por_longitud[-1][1]  # ultima tupla de pesos
+        return cls._pesos_por_longitud[-1][1]  #ultima tupla de pesos
 
     def __str__(self) -> str:
         signo = "+" if self._puntos > 0 else ""
@@ -222,7 +222,7 @@ class CofreComun(Cofre):
     """Cofre básico."""
 
     def __init__(self) -> None:
-        super().__init__("Común", 10)
+        super().__init__("Comun", 10)
 
     def descripcion(self) -> str:
         return "Cofre de madera, pocas monedas"
@@ -352,7 +352,7 @@ class JuegoCazador:
             detalle = ", ".join(requisitos_fallidos)
             print(f"Contraseña invalida. Requisitos pendientes: {detalle}.")
         else:
-            print("Contraseña válida.")
+            print("Contraseña valida.")
 
         print(f"Cofre obtenido: {cofre}")
         print(f" {cofre.descripcion()}")
@@ -374,8 +374,8 @@ class JuegoCazador:
         print("Escribe o genera contraseñas para abrir cofres y ganar puntos")
         minimo = Contraseña.longitud_minima
         maximo = Contraseña.longitud_maxima
-        print(f"Usa entre {minimo} y {maximo} caracteres sin repetir.")
-        print("Incluye una mayúscula (A-Z), una minúscula (a-z), un dígito (0-9) y un símbolo:")
+        print(f"Usa entre {minimo} y {maximo} caracteres sin repetir")
+        print("Incluye una mayuscula (A-Z), una minuscula (a-z), un digito (0-9) y un simbolo: ")
         print(f"{Contraseña.especiales}\n")
 
         try:
@@ -387,7 +387,7 @@ class JuegoCazador:
                 try:
                     self._jugar_ronda(opcion)
                 except JuegoCazadorError as error:
-                    #Un error al pedir la longitud regresa al menu sin contar una ronda.
+                    #Un error al pedir la longitud regresa al menu sin contar una ronda
                     print(f"\nError: {error}\n")
                     continue
                 seguir = self._preguntar_continuar()
