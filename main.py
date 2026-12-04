@@ -236,76 +236,100 @@ class CofreMaldito(Cofre):
     def descripcion(self) -> str:
         return "Cofre maldito, pierdes puntos"
 
-    
-
 ##########################################################
-#################Pruebas##################################
+################Clase JuegoCazador########################
 ##########################################################
+class JuegoCazador:
+    """Control de puntajes, flujo y excepciones"""
 
-def probar_contraseña() -> None:
-    print("Inicio de pruebas")
+    def __init__(self) -> None:
+        self._puntaje = 0
+        self._rondas_jugadas = 0
 
-    # 1) Generación normal
-    c = Contraseña(12)
-    print(c.valor, c.longitud, c.es_valida())
+    ########################Solo lectura##################
+    @property
+    def puntaje(self) -> int:
+        """Puntaje acumulado"""
+        return self._puntaje
 
-    # 2) Sin repetidos en 1000 contraseñas
-    for _ in range(1000):
-        p = Contraseña(20)
-        assert len(set(p.valor)) == 20
-    print("Sin repetidos: OK")
+    @property
+    def rondas_jugadas(self) -> int:
+        """Cantidad de rondas jugadas"""
+        return self._rondas_jugadas
 
-    # 3) Longitud mínima y máxima
-    print(Contraseña(8).longitud, Contraseña(80).longitud)
+    ####################Recoleccion de datos##############
+    def _pedir_longitud(self) -> int:
+        """Tomar la longitud y convertir a entero"""
 
-    # 4) Longitudes inválidas
-    for n in (5, 81):
+        texto = input("Longitud de la contraseña: ").strip()
         try:
-            Contraseña(n)
-        except LongitudInvalidaError as e:
-            print(e)
+            return int(texto)
+        except ValueError:
+            raise EntradaNoNumericaError(texto) from None
 
-    # 5) validar() con una contraseña inválida
-    c = Contraseña(8)
-    c._valor = "abcdefgh"  # forzada solo para la prueba
-    try:
-        c.validar()
-    except ContraseñaInvalidaError as e:
-        print(e.requisitos_fallidos)
+    def _preguntar_continuar(self) -> bool:
+        """Pregunta si continua jugando. Repite hasta recibir s o n."""
+        while True:
+            respuesta = input("¿Quiere seguir jugando? (s/n): ").strip().lower()
+            if respuesta in ("s", "si", "sí"):
+                return True
+            if respuesta in ("n", "no"):
+                return False
+            print("Respuesta no valida. Escribe 's' para si o 'n' para no.")
 
-    # 6) Tasa de inválidas según la longitud
-    for n in (8, 12, 20):
-        invalidas = sum(not Contraseña(n).es_valida() for _ in range(5000))
-        print(f"Longitud {n}: {invalidas / 5000:.1%} inválidas")
+    ###################Logica#############################
+    def _jugar_ronda(self) -> None:
+        """Inicia una ronda completa"""
 
-def probar_cofre() -> None:
-    from collections import Counter
+        longitud = self._pedir_longitud()
+        contraseña = Contraseña(longitud)
+        cofre = Cofre.abrir(contraseña)
 
-    # 1) La clase base no se puede instanciar
-    try:
-        Cofre("X", 1)
-    except TypeError as e:
-        print("Abstracta OK:", e)
+        self._puntaje += cofre.puntos
+        self._rondas_jugadas += 1
+        self._mostrar_resultados(contraseña, cofre)
 
-    # 2) Cada subclase con su nombre y puntos
-    for c in (CofreComun(), CofreRaro(), CofreLegendario(), CofreMaldito()):
-        print(c, "-", c.descripcion())
+    #######################Presentacion###################
+    def _mostrar_resultados(self, contraseña: Contraseña, cofre: Cofre) -> None:
+        """Muestra la contraseña y el cofre obtenido"""
+        print(f"Contraseña generada: {contraseña.valor}")
+        if not contraseña.es_valida():
+            try:
+                contraseña.validar()
+            except ContraseñaInvalidaError as e:
+                print(f"Contraseña invalida: {', '.join(e.requisitos_fallidos)}")
+        else:
+            print("Contraseña válida")
 
-    # 3) Contraseña inválida siempre da cofre maldito
-    p = Contraseña(8)
-    p._valor = "abcdefgh"  # forzada solo para la prueba
-    print(Cofre.abrir(p))
+        print(f"Cofre obtenido: {cofre}")
+        print(f" {cofre.descripcion()}")
+        print(f"Puntaje acumulado: {self._puntaje}\n")
 
-    # 4) Distribución por longitud (solo contraseñas válidas)
-    for n in (8, 14, 30):
-        conteo = Counter()
-        total = 0
-        while total < 3000:
-            p = Contraseña(n)
-            if p.es_valida():
-                conteo[Cofre.abrir(p).nombre] += 1
-                total += 1
-        print(f"Longitud {n}:", {k: f"{v / 3000:.0%}" for k, v in conteo.items()})
+    def _mostrar_resumen(self) -> None:
+        """Muestra el resumen final del juego"""
+        print("=" * 40)
+        print("FIN DEL JUEGO")
+        print(f"Rondas jugadas: {self._rondas_jugadas}")
+        print(f"Puntaje final: {self._puntaje}")
+        print("=" * 40)
+
+
+    ########################Bucle principal###############
+    def jugar(self) -> None:
+        """Permite jugar varias rondas"""
+        print("=== CAZADOR DE CONTRASEÑAS ===")
+        print("Genera contraseñas para abrir cofres y ganar puntos\n")
+
+        seguir = True
+        while seguir:
+            try:
+                self._jugar_ronda()
+            except JuegoCazadorError as error:
+                print(f"\nError: {error}\n")
+            seguir = self._preguntar_continuar()
+
+        self._mostrar_resumen()
+
 
 if __name__ == "__main__":
-    probar_cofre()
+    JuegoCazador().jugar()
