@@ -62,8 +62,11 @@ valor - El texto de la contraseña
 longitud - La cantidad de carateres 
 
 ### Metodos
-__init__(longitud) publico
-_generar() - privado
+__init__(valor) - publico
+generar(longitud) - publico - Genera una contraseña valida con la longitud indicada
+_generar(longitud, azar) - privado
+_longitud_valida() - privado
+_caracteres_permitidos() - privado
 _tiene_mayuscula() - privado
 _tiene_minuscula() - privado
 _tiene_digito() - privado
@@ -104,6 +107,8 @@ __init__
 descripcion()
 abrir(contraseña)
 _sortear_positivo(longitud)
+_sortear_positivo(longitud)
+_pesos_para(longitud)
 __str__()
 
 ### Subclases
@@ -120,6 +125,47 @@ Longitud    comun   raro    legendario
 12 a 15     40%       45%       15%
 16 a 80     20%       50%       30%
 
+### Clase JuegoCazador
 
+Administra el puntaje y las rondas. La consola y la interfaz grafica usan esta clase para resolver cada intento.
+
+### Atributos de instancia
+
+- `_puntaje` - int - Puntos acumulados
+- `_rondas_jugadas` - int - Cantidad de intentos que recibieron un cofre
+
+### Propiedades (solo lectura)
+
+- `puntaje` - Devuelve los puntos acumulados
+- `rondas_jugadas` - Devuelve la cantidad de rondas jugadas
+
+### Metodos
+
+- `__init__()` - Inicia el puntaje y las rondas en cero
+- `convertir_longitud(texto)` - Convierte la longitud a entero o lanza `EntradaNoNumericaError`
+- `resolver_ronda(contraseña)` - Pide el cofre a `Cofre.abrir()`. Si la contraseña es invalida asigna el Maldito (-20). Actualiza el puntaje y las rondas y devuelve el cofre y los requisitos fallidos
+- `_jugar_ronda(opcion)` - Lee o genera la contraseña en consola, resuelve el intento y muestra el resultado
+- `jugar()` - Controla el menu de consola, las rondas y la salida. Se usa con `python main.py --consola`
+
+### Clase InterfazCazador
+
+Muestra el juego en una ventana de Tkinter. Permite escribir o generar una contraseña y muestra el cofre obtenido, el puntaje, las rondas y los errores. Se abre con `python main.py`.
+
+### Atributos de instancia
+
+- `ventana` - Tk - Ventana principal del juego
+- `juego` - JuegoCazador - Instancia que resuelve los intentos
+- `contraseña` y `longitud` - StringVar - Valores de los campos de entrada
+- `puntaje` y `rondas` - StringVar - Valores que muestra la ventana
+
+### Metodos
+
+- `__init__(ventana)` - Configura la ventana e inicia la partida
+- `_crear_vista()` - Organiza los campos, botones y resultados
+- `_intentar()` - Envia la contraseña escrita al pulsar **Abrir cofre**
+- `_generar()` - Genera y juega una contraseña al pulsar **Generar y abrir**. Si la longitud es invalida muestra el error antes de iniciar la ronda
+- `_resolver(contraseña)` - Usa `JuegoCazador.resolver_ronda()` y actualiza el resultado en pantalla
+- `_dibujar_cofre(nombre)` - Dibuja el cofre cerrado al inicio o abierto segun el resultado
+- `_salir()` - Cierra la ventana
 
 
