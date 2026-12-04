@@ -96,7 +96,7 @@ class Contraseña:
             )
 
         azar = random.SystemRandom()
-        # Las muestras incompletas se descartan sin fijar el orden de los grupos.
+        #Las muestras incompletas se descartan sin fijar el orden de los grupos
         while True:
             contraseña = cls(cls._generar(longitud, azar))
             if contraseña.es_valida():
@@ -211,7 +211,7 @@ class Cofre(ABC):
         for limite, pesos in cls._pesos_por_longitud:
             if longitud <= limite:
                 return pesos
-        return cls._pesos_por_longitud[-1][1]  # Última tupla de pesos
+        return cls._pesos_por_longitud[-1][1]  # ultima tupla de pesos
 
     def __str__(self) -> str:
         signo = "+" if self._puntos > 0 else ""
@@ -318,7 +318,7 @@ class JuegoCazador:
         """Inicia una ronda completa"""
 
         if opcion == "1":
-            # Los espacios también se validan tal como los escribe el jugador.
+            # Los espacios tambien se validan tal como los escribe el jugador.
             contraseña = Contraseña(input("Escribe tu contraseña: "))
             origen = "ingresada"
         else:
@@ -350,7 +350,7 @@ class JuegoCazador:
         print(f"\nContraseña {origen}: {valor_visible}")
         if requisitos_fallidos:
             detalle = ", ".join(requisitos_fallidos)
-            print(f"Contraseña inválida. Requisitos pendientes: {detalle}.")
+            print(f"Contraseña invalida. Requisitos pendientes: {detalle}.")
         else:
             print("Contraseña válida.")
 
@@ -371,7 +371,7 @@ class JuegoCazador:
     def jugar(self) -> None:
         """Permite jugar varias rondas"""
         print("=== CAZADOR DE CONTRASEÑAS ===")
-        print("Escribe o genera contraseñas para abrir cofres y ganar puntos.")
+        print("Escribe o genera contraseñas para abrir cofres y ganar puntos")
         minimo = Contraseña.longitud_minima
         maximo = Contraseña.longitud_maxima
         print(f"Usa entre {minimo} y {maximo} caracteres sin repetir.")
@@ -387,7 +387,7 @@ class JuegoCazador:
                 try:
                     self._jugar_ronda(opcion)
                 except JuegoCazadorError as error:
-                    # Un error al pedir la longitud regresa al menú sin contar una ronda.
+                    #Un error al pedir la longitud regresa al menu sin contar una ronda.
                     print(f"\nError: {error}\n")
                     continue
                 seguir = self._preguntar_continuar()
