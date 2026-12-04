@@ -19,7 +19,7 @@ class EntradaNoNumericaError(JuegoCazadorError):
     def __init__(self, valor_ingresado: str) -> None:
         self.valor_ingresado = valor_ingresado
         super().__init__(
-            f"El valor ingresado '{valor_ingresado}' no es un numero valido. Favor digitar solo digitos"
+            f"Escribe un número entero. Ingresaste {valor_ingresado!r}."
         )
 
 
@@ -31,7 +31,7 @@ class LongitudInvalidaError(JuegoCazadorError):
         self.minimo = minimo
         self.maximo = maximo
         super().__init__(
-            f"La longitud solicitada '{longitud}' es incorrecta. Debe estar en el rango de: [{minimo}, {maximo}]"
+            f"La longitud {longitud} debe estar entre {minimo} y {maximo}."
         )
 
 
@@ -43,7 +43,7 @@ class ContraseñaInvalidaError(JuegoCazadorError):
         self.requisitos_fallidos = requisitos_fallidos
         detalle = ", ".join(requisitos_fallidos)
         super().__init__(
-            f"La contraseña '{contraseña}' no cumple con los siguientes requisitos: {detalle}."
+            f"La contraseña {contraseña!r} no cumple con los siguientes requisitos: {detalle}."
         )
 
 
@@ -63,20 +63,16 @@ class Contraseña:
     longitud_minima: int = 8
     longitud_maxima: int = len(todos)
 
-    def __init__(self, longitud: int) -> None:
-        """Valida la longitud y genera la contraseña."""
-        if not self.longitud_minima <= longitud <= self.longitud_maxima:
-            raise LongitudInvalidaError(
-                longitud, self.longitud_minima, self.longitud_maxima
-            )
-        self._longitud = longitud
-        self._valor = self._generar()
+    def __init__(self, valor: str) -> None:
+        """Guarda el texto escrito por el jugador o producido por el generador."""
+        self._longitud = len(valor)
+        self._valor = valor
 
     ########################Solo lectura########################
 
     @property
     def valor(self) -> str:
-        """Texto de la contraseña generada."""
+        """Texto de la contraseña."""
         return self._valor
 
     @property
@@ -86,11 +82,33 @@ class Contraseña:
 
     ##########################Generar###########################
 
-    def _generar(self) -> str:
+    @classmethod
+    def _generar(cls, longitud: int, azar: random.SystemRandom) -> str:
         """Muestra aleatoria sin repetir caracteres."""
-        return "".join(random.sample(self.todos, self._longitud))
+        return "".join(azar.sample(cls.todos, longitud))
+
+    @classmethod
+    def generar(cls, longitud: int) -> "Contraseña":
+        """Genera una contraseña válida con la longitud solicitada."""
+        if not cls.longitud_minima <= longitud <= cls.longitud_maxima:
+            raise LongitudInvalidaError(
+                longitud, cls.longitud_minima, cls.longitud_maxima
+            )
+
+        azar = random.SystemRandom()
+        # Las muestras incompletas se descartan sin fijar el orden de los grupos.
+        while True:
+            contraseña = cls(cls._generar(longitud, azar))
+            if contraseña.es_valida():
+                return contraseña
 
     ##########################Validar###########################
+
+    def _longitud_valida(self) -> bool:
+        return self.longitud_minima <= self._longitud <= self.longitud_maxima
+
+    def _caracteres_permitidos(self) -> bool:
+        return all(c in self.todos for c in self._valor)
 
     def _tiene_mayuscula(self) -> bool:
         return any(c in self.mayusculas for c in self._valor)
@@ -110,11 +128,15 @@ class Contraseña:
     def _requisitos_fallidos(self) -> list[str]:
         """Retorna los nombres de los requisitos que no se cumplen."""
         requisitos = {
-            "mayúscula": self._tiene_mayuscula,
-            "minúscula": self._tiene_minuscula,
-            "número": self._tiene_digito,
-            "carácter especial": self._tiene_especial,
-            "sin caracteres repetidos": self._sin_repetidos,
+            f"tener entre {self.longitud_minima} y {self.longitud_maxima} caracteres": (
+                self._longitud_valida
+            ),
+            "usar solo letras de A a Z, dígitos y símbolos permitidos": self._caracteres_permitidos,
+            "incluir una mayúscula": self._tiene_mayuscula,
+            "incluir una minúscula": self._tiene_minuscula,
+            "incluir un número": self._tiene_digito,
+            "incluir un carácter especial permitido": self._tiene_especial,
+            "evitar caracteres repetidos": self._sin_repetidos,
         }
         return [nombre for nombre, cumple in requisitos.items() if not cumple()]
 
@@ -171,9 +193,8 @@ class Cofre(ABC):
 
     @classmethod
     def abrir(cls, contraseña: Contraseña) -> "Cofre":
-        """Cofre según la contraseña."""
-        if not contraseña.es_valida():
-            return CofreMaldito()
+        """Valida la contraseña antes de sortear un cofre positivo."""
+        contraseña.validar()
         return cls._sortear_positivo(contraseña.longitud)
 
     @classmethod
@@ -258,10 +279,25 @@ class JuegoCazador:
         return self._rondas_jugadas
 
     ####################Recoleccion de datos##############
+    def _pedir_opcion(self) -> str:
+        """Permite escribir, generar o salir desde el menú."""
+        while True:
+            print("1. Escribir mi contraseña")
+            print("2. Generar una contraseña al azar")
+            print("3. Salir")
+            opcion = input("Elige una opción (1/2/3): ").strip()
+            if opcion in ("1", "2", "3"):
+                return opcion
+            print("Selecciona 1, 2 o 3.\n")
+
     def _pedir_longitud(self) -> int:
         """Tomar la longitud y convertir a entero"""
 
-        texto = input("Longitud de la contraseña: ").strip()
+        minimo = Contraseña.longitud_minima
+        maximo = Contraseña.longitud_maxima
+        texto = input(f"Longitud de la contraseña ({minimo}–{maximo}): ").strip()
+        if "_" in texto:
+            raise EntradaNoNumericaError(texto)
         try:
             return int(texto)
         except ValueError:
@@ -278,28 +314,45 @@ class JuegoCazador:
             print("Respuesta no valida. Escribe 's' para si o 'n' para no.")
 
     ###################Logica#############################
-    def _jugar_ronda(self) -> None:
+    def _jugar_ronda(self, opcion: str) -> None:
         """Inicia una ronda completa"""
 
-        longitud = self._pedir_longitud()
-        contraseña = Contraseña(longitud)
-        cofre = Cofre.abrir(contraseña)
+        if opcion == "1":
+            # Los espacios también se validan tal como los escribe el jugador.
+            contraseña = Contraseña(input("Escribe tu contraseña: "))
+            origen = "ingresada"
+        else:
+            longitud = self._pedir_longitud()
+            contraseña = Contraseña.generar(longitud)
+            origen = "generada"
+
+        requisitos_fallidos = []
+        try:
+            cofre = Cofre.abrir(contraseña)
+        except ContraseñaInvalidaError as error:
+            cofre = CofreMaldito()
+            requisitos_fallidos = error.requisitos_fallidos
 
         self._puntaje += cofre.puntos
         self._rondas_jugadas += 1
-        self._mostrar_resultados(contraseña, cofre)
+        self._mostrar_resultados(contraseña, cofre, origen, requisitos_fallidos)
 
     #######################Presentacion###################
-    def _mostrar_resultados(self, contraseña: Contraseña, cofre: Cofre) -> None:
+    def _mostrar_resultados(
+        self,
+        contraseña: Contraseña,
+        cofre: Cofre,
+        origen: str,
+        requisitos_fallidos: list[str],
+    ) -> None:
         """Muestra la contraseña y el cofre obtenido"""
-        print(f"Contraseña generada: {contraseña.valor}")
-        if not contraseña.es_valida():
-            try:
-                contraseña.validar()
-            except ContraseñaInvalidaError as e:
-                print(f"Contraseña invalida: {', '.join(e.requisitos_fallidos)}")
+        valor_visible = repr(contraseña.valor) if requisitos_fallidos else contraseña.valor
+        print(f"\nContraseña {origen}: {valor_visible}")
+        if requisitos_fallidos:
+            detalle = ", ".join(requisitos_fallidos)
+            print(f"Contraseña inválida. Requisitos pendientes: {detalle}.")
         else:
-            print("Contraseña válida")
+            print("Contraseña válida.")
 
         print(f"Cofre obtenido: {cofre}")
         print(f" {cofre.descripcion()}")
@@ -318,15 +371,28 @@ class JuegoCazador:
     def jugar(self) -> None:
         """Permite jugar varias rondas"""
         print("=== CAZADOR DE CONTRASEÑAS ===")
-        print("Genera contraseñas para abrir cofres y ganar puntos\n")
+        print("Escribe o genera contraseñas para abrir cofres y ganar puntos.")
+        minimo = Contraseña.longitud_minima
+        maximo = Contraseña.longitud_maxima
+        print(f"Usa entre {minimo} y {maximo} caracteres sin repetir.")
+        print("Incluye una mayúscula (A-Z), una minúscula (a-z), un dígito (0-9) y un símbolo:")
+        print(f"{Contraseña.especiales}\n")
 
-        seguir = True
-        while seguir:
-            try:
-                self._jugar_ronda()
-            except JuegoCazadorError as error:
-                print(f"\nError: {error}\n")
-            seguir = self._preguntar_continuar()
+        try:
+            seguir = True
+            while seguir:
+                opcion = self._pedir_opcion()
+                if opcion == "3":
+                    break
+                try:
+                    self._jugar_ronda(opcion)
+                except JuegoCazadorError as error:
+                    # Un error al pedir la longitud regresa al menú sin contar una ronda.
+                    print(f"\nError: {error}\n")
+                    continue
+                seguir = self._preguntar_continuar()
+        except (EOFError, KeyboardInterrupt):
+            print("\nPartida interrumpida.")
 
         self._mostrar_resumen()
 
